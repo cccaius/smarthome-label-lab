@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智能家居标签密度实验室 · HarmonyOS 实践</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; background: #10141c; color: #e8ecf3; }
+  header { padding: 28px 20px 8px; max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  .sub { color: #9fb0c7; line-height: 1.7; margin: 0; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px 20px 40px; }
+  .panel { background: #171d29; border: 1px solid #26314a; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  canvas { width: 100%; height: auto; display: block; background: #0c1017; border-radius: 10px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px 28px; margin-top: 14px; align-items: center; }
+  label { font-size: 14px; color: #c6d2e4; display: flex; align-items: center; gap: 8px; }
+  input[type=range] { width: 180px; }
+  .val { font-variant-numeric: tabular-nums; color: #fff; min-width: 44px; }
+  .seg { display: inline-flex; border: 1px solid #33415e; border-radius: 999px; overflow: hidden; }
+  .seg button { background: transparent; color: #c6d2e4; border: 0; padding: 7px 16px; cursor: pointer; font-size: 14px; }
+  .seg button.on { background: #ff668e; color: #fff; }
+  .readout { font-size: 14px; line-height: 1.9; color: #c6d2e4; }
+  .readout b { color: #fff; }
+  .bad { color: #ff8fab; } .good { color: #7ee2a8; }
+  h2 { font-size: 19px; margin: 26px 0 10px; }
+  p, li { line-height: 1.85; color: #d5deec; }
+  code { background: #0c1017; border: 1px solid #26314a; border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+  pre { background: #0c1017; border: 1px solid #26314a; border-radius: 10px; padding: 14px; overflow-x: auto; line-height: 1.7; font-size: 13.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border: 1px solid #26314a; padding: 8px 10px; text-align: left; }
+  th { background: #1d2637; }
+  a { color: #8fc1ff; }
+  footer { color: #7e8ea8; font-size: 13px; padding: 0 20px 30px; max-width: 960px; margin: 0 auto; line-height: 1.8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>智能家居标签密度实验室</h1>
+  <p class="sub">2026 年 12 月华为云开发者成长中心鸿蒙案例「智能家居家庭控制台」云端实践的配套演示：复现案例源码中设备名标签背景高度未做密度换算的问题，并给出修复前后的可视对比。拖动密度滑杆即可看到高密度屏幕上文字溢出背景框的现象。</p>
+</header>
+<main>
+  <section class="panel">
+    <canvas id="scene" width="920" height="420"></canvas>
+    <div class="controls">
+      <label>屏幕密度（vp→px）
+        <input id="density" type="range" min="1" max="3.5" step="0.1" value="2.8">
+        <span class="val" id="densityVal">2.8×</span>
+      </label>
+      <span class="seg" role="group" aria-label="修复开关">
+        <button id="btnBug" class="on" type="button">修复前（案例现状）</button>
+        <button id="btnFix" type="button">修复后</button>
+      </span>
+      <label><input id="showHit" type="checkbox" checked> 显示点击命中区域</label>
+    </div>
+    <p class="readout" id="readout"></p>
+  </section>
+
+  <h2>问题出在哪里</h2>
+  <p>案例工程 <code>meta_service/entry/src/main/ets/components/RoomScene3D.ets</code> 的 <code>drawLabel</code> 函数绘制设备名标签时，字体大小通过 <code>vp2px(13)</code> 换算为像素，但背景高度直接写成未换算的 <code>fontSize + 4 = 17</code>。以常见手机密度 2.6–3.0 估算，<code>vp2px(13)</code> 约为 34–39px，文字本身比 17px 的背景框高一倍以上，文字会溢出背景框上下边缘；点击命中区域 <code>hitboxes</code> 共用同一高度，溢出部分的可点击范围也随之偏小。问题已提交为案例仓 Issue #1（见文末链接）。</p>
+  <pre>// 案例现状（RoomScene3D.ets drawLabel，节选）
+const fontSize = 13;
+c.font = `${this.getUIContext().vp2px(fontSize)}px sans-serif`;
+const bgH = fontSize + 4;            // 17，未做 vp→px 换算
+
+// 建议修复
+const bgH = this.getUIContext().vp2px(fontSize) + 8;</pre>
+  <p>上方演示用同一套公式绘制六个设备标签（吊灯 / 落地灯 / 壁灯 / 电视 / 空调 / 窗帘）：切换到「修复前」并把密度调高，即可看到粉色背景框包不住文字、虚线命中区域明显小于文字范围；切换到「修复后」，背景高度随密度同步换算，文字与命中区域恢复一致。</p>
+
+  <h2>云端实践记录（2026-12-02）</h2>
+  <p>实践在华为云 AI 开发者空间免费体验版完成：创建项目并拉取案例代码，申请鸿蒙云模拟器（Mate 80 Pro Max / HarmonyOS 6.1.1(24)），在 CodeArts CLI 中核对工程后编译、安装并启动，最后在模拟器画面中逐项验证六个设备的交互状态。</p>
+  <table>
+    <tr><th>环节</th><th>核对结果</th></tr>
+    <tr><td>工程入口</td><td>meta_service/entry；compileSdk / targetSdkVersion 26.0.0（API 26），compatibleSdkVersion 6.1.1(24)</td></tr>
+    <tr><td>依赖</td><td>oh-package-lock.json5 存在，ohpm install 成功</td></tr>
+    <tr><td>编译</td><td>hvigorw assembleHap → BUILD SUCCESSFUL（约 1 分 27 秒）；HAP 约 12.48 MB；仅 2 条 deprecated API 警告</td></tr>
+    <tr><td>安装启动</td><td>hdc install 成功，aa start 启动 EntryAbility 成功，应用为前台进程</td></tr>
+    <tr><td>交互验证</td><td>吊灯关后画布变暗（1/3→0/3）；窗帘开出现阳光斑；空调调温 26→24°C 且室温同步；电视/落地灯/壁灯开启后汇总 2/3</td></tr>
+  </table>
+  <p>实践中遇到的问题与处理：案例搜索需用「等距客厅」才命中；模拟器创建初期提示资源调度服务不可用，等待后恢复；终端长指令粘贴未生效，改逐字输入；首轮 hdc targets 为空，提供模拟器 HDC 目标后继续；模拟器画面有数秒串流延迟，每次点击后刷新画面确认状态。</p>
+
+  <h2>同月代码核查的另外两处发现</h2>
+  <p>同样的只读核查方法也用于 Agent 开发实践中心的 eduSwarm 仓与云原生 PracticeHub 仓：前者网关可信客户端判定只依赖客户端可控请求头的问题已被社区多条 Issue 报告（#785 / #2620 / #2748），核查结论与之互证；后者定位到生产模式下多处密钥回落到公开默认值且缺少启动拦截的问题，已提交 Issue。两处核查的共同结论是：信任边界不能建立在客户端可任意设置的字段上，密钥类配置应在生产模式启动时做 fail-fast 校验。</p>
+
+  <h2>相关链接</h2>
+  <ul>
+    <li>案例：<a href="https://harmonybp.developer.huaweicloud.com/cases/8f1c175f6e684b14891afdc0ad406aa7">智能家居家庭控制台</a></li>
+    <li>案例仓 Issue #1：<a href="https://gitcode.com/harmony-practice-center/HarmonyOS-AtomSer-smarthome/issues/1">[Bug] 设备名标签背景高度未做密度换算，高密度屏幕上文字溢出背景框</a></li>
+    <li>案例代码仓：<a href="https://gitcode.com/harmony-practice-center/HarmonyOS-AtomSer-smarthome">harmony-practice-center/HarmonyOS-AtomSer-smarthome</a></li>
+  </ul>
+</main>
+<footer>本页为个人实践演示，公式与数值取自案例源码只读核对；演示中的标签绘制为等效复现，非案例工程本身。作者：caius_xin（华为云开发者成长中心 2026 年 12 月实践）。</footer>
+<script>
+(function () {
+  var canvas = document.getElementById('scene');
+  var ctx = canvas.getContext('2d');
+  var densityInput = document.getElementById('density');
+  var densityVal = document.getElementById('densityVal');
+  var readout = document.getElementById('readout');
+  var showHit = document.getElementById('showHit');
+  var btnBug = document.getElementById('btnBug');
+  var btnFix = document.getElementById('btnFix');
+  var fixed = false;
+
+  // 六个设备：名称、画布位置、状态色
+  var devices = [
+    { name: '吊灯', x: 150, y: 110, on: false },
+    { name: '落地灯', x: 330, y: 300, on: true },
+    { name: '壁灯', x: 770, y: 120, on: true },
+    { name: '电视', x: 560, y: 150, on: true },
+    { name: '空调', x: 730, y: 290, on: true },
+    { name: '窗帘', x: 180, y: 290, on: true }
+  ];
+
+  function vp2px(vp, density) { return vp * density; }
+
+  function drawRoom() {
+    ctx.fillStyle = '#131a26';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // 等距客厅示意：地面与墙面
+    ctx.fillStyle = '#1b2436';
+    ctx.beginPath();
+    ctx.moveTo(90, 300); ctx.lineTo(460, 380); ctx.lineTo(830, 300); ctx.lineTo(460, 220);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#232f47';
+    ctx.fillRect(90, 60, 740, 180);
+    ctx.fillStyle = '#2c3a57';
+    ctx.fillRect(90, 60, 740, 8);
+    // 阳光斑（窗帘已打开）
+    var g = ctx.createRadialGradient(200, 320, 10, 200, 320, 130);
+    g.addColorStop(0, 'rgba(255,196,86,0.35)');
+    g.addColorStop(1, 'rgba(255,196,86,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(60, 200, 300, 220);
+    // 设备本体示意点
+    devices.forEach(function (d) {
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, 13, 0, Math.PI * 2);
+      ctx.fillStyle = d.on ? '#ffd166' : '#5a6a86';
+      ctx.fill();
+      ctx.strokeStyle = '#0c1017'; ctx.stroke();
+    });
+  }
+
+  function drawLabel(d, density) {
+    var fontSize = 13;
+    var fontPx = vp2px(fontSize, density);
+    ctx.font = fontPx + 'px sans-serif';
+    var textW = ctx.measureText(d.name).width;
+    var renderScale = 1;
+    var padX = 4 * renderScale;
+    var bgW = textW + padX * 2;
+    // 核心对比：修复前 bgH 未换算；修复后随密度换算
+    var bgH = fixed ? vp2px(fontSize, density) + 8 : fontSize + 4;
+    var x = d.x - bgW / 2;
+    var y = d.y - 34 - bgH;
+    // 背景框
+    ctx.fillStyle = 'rgba(255,102,142,0.85)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, bgW, bgH, 5);
+    ctx.fill();
+    // 命中区域（案例 hitboxes 以背景框为基准四周外扩 4px，高度仍由 bgH 决定）
+    if (showHit.checked) {
+      ctx.strokeStyle = '#8fc1ff';
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(x - 4, y - 4, bgW + 8, bgH + 8);
+      ctx.setLineDash([]);
+    }
+    // 文字（垂直居中于背景框；修复前文字高 > 背景高，上下溢出）
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(d.name, d.x, y + bgH / 2);
+    return { fontPx: fontPx, bgH: bgH };
+  }
+
+  function render() {
+    var density = parseFloat(densityInput.value);
+    densityVal.textContent = density.toFixed(1) + '×';
+    drawRoom();
+    var m = null;
+    devices.forEach(function (d) { m = drawLabel(d, density); });
+    var overflow = m.fontPx > m.bgH;
+    readout.innerHTML =
+      '当前模式：<b>' + (fixed ? '修复后' : '修复前（案例现状）') + '</b>；' +
+      '字体像素高 vp2px(13) = <b>' + m.fontPx.toFixed(1) + 'px</b>；' +
+      '背景高度 bgH = <b>' + m.bgH.toFixed(1) + 'px</b>；' +
+      (overflow
+        ? '<span class="bad"><b>文字溢出背景框 ' + (m.fontPx - m.bgH).toFixed(1) + 'px，命中区域偏小</b></span>'
+        : '<span class="good"><b>文字被背景框完整包住，命中区域一致</b></span>');
+  }
+
+  btnBug.addEventListener('click', function () { fixed = false; btnBug.classList.add('on'); btnFix.classList.remove('on'); render(); });
+  btnFix.addEventListener('click', function () { fixed = true; btnFix.classList.add('on'); btnBug.classList.remove('on'); render(); });
+  densityInput.addEventListener('input', render);
+  showHit.addEventListener('change', render);
+  render();
+})();
+</script>
+</body>
+</html>
